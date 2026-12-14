@@ -1,0 +1,55 @@
+# LUAD-versus-LUSC classification with patient-level stratified folds.
+cv:
+  strategy: stratified_group
+  predefined_split_dir: metadata/splits/lung_classification
+
+data:
+  dataset: lung
+  task_type: classification
+  num_classes: 2
+  scan_mode: hilbert
+  paths:
+    luad_pyg_dir: ${PASSMIL_DATA_ROOT:-data/pyg}/LUAD_pyg
+    lusc_pyg_dir: ${PASSMIL_DATA_ROOT:-data/pyg}/LUSC_pyg
+
+model:
+  classifier_dropout: 0.08
+  estimator:
+    hidden_channels: 128
+    heads: 2
+    anchor_mode: cluster_medoid
+    anchor_num: 64
+  mamba:
+    d_state: 256
+    alpha_init: 0.35
+
+train:
+  lr: 1.75e-4
+  weight_decay: 1.0e-5
+  accum_steps: 6
+  use_amp: true
+  grad_clip: 3.0
+  epochs: 150
+  lambda_entropy: 0.0
+  lambda_budget: 0.0
+  lambda_smooth: 2.0e-3
+  budget_rho: 0.1
+  loss_type: ce
+  class_weight_strategy: none
+  label_smoothing: 0.02
+  early_stop:
+    patience: 20
+    min_delta: 1.0e-4
+
+scheduler:
+  name: cosine
+  min_lr: 1.0e-6
+  cosine:
+    t_max: 0
+
+eval:
+  metric_type: auc
+  threshold_calibration:
+    enabled: true
+    metric: macro_f1
+    positive_class: 1

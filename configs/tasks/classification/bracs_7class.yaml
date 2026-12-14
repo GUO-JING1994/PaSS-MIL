@@ -1,0 +1,54 @@
+# BRACS 7-class classification configuration used for the final experiments.
+cv:
+  predefined_split_dir: metadata/splits/bracs_7class
+
+data:
+  dataset: bracs
+  task_type: classification
+  classification_granularity: 7
+  num_classes: 7
+  scan_mode: hilbert
+
+model:
+  classifier_dropout: 0.05
+  estimator:
+    hidden_channels: 128
+    heads: 2
+    anchor_mode: cluster_medoid
+    anchor_num: 64
+  mamba:
+    d_state: 256
+    alpha_init: 0.35
+
+train:
+  lr: 2.0e-4
+  weight_decay: 1.0e-5
+  accum_steps: 6
+  use_amp: true
+  grad_clip: 3.0
+  epochs: 150
+  lambda_entropy: 0.0
+  lambda_budget: 0.0
+  lambda_smooth: 2.0e-3
+  budget_rho: 0.1
+  loss_type: ce
+  class_weight_strategy: effective_num
+  class_weight_beta: 0.9985
+  label_smoothing: 0.045
+  checkpoint:
+    save_best: false
+    save_optimizer: false
+  early_stop:
+    patience: 25
+    min_delta: 1.0e-4
+
+scheduler:
+  name: cosine
+  min_lr: 1.0e-6
+  cosine:
+    t_max: 0
+
+eval:
+  metric_type: auc
+  threshold_calibration:
+    enabled: false

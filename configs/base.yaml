@@ -1,0 +1,287 @@
+# PaSS-MIL base configuration.
+# 1) Use --config for a task YAML and --override key=value for dot-path edits.
+# 2) Empty data.paths values are populated from data.presets[data.dataset].
+# 3) BRCA and BRACS require an explicit data.task_type; BRACS also requires
+#    data.classification_granularity (3 or 7).
+
+project:
+  name: PaSS-MIL
+  output_tag: default
+
+runtime:
+  seed: 2026
+  device: cuda
+  compile_model: false
+  deterministic: true
+  deterministic_warn_only: true
+
+cv:
+  enabled: false
+  n_splits: 5
+  strategy: stratified   # stratified | stratified_group | random
+  shuffle: true
+  seed: 2026
+  selected_folds: null   # null runs every fold; for example "0,2,4" selects three folds
+  predefined_split_dir: null
+
+data:
+  dataset: brca
+  use_preset: true
+  task_type: classification       # classification | survival; explicit for BRCA/BRACS
+  classification_granularity: 7   # BRACS only: 3-class coarse or 7-class fine labels
+  label_source: csv               # csv | pt
+  strict_headers: true
+  csv:
+    id_column: slide_id
+    label_column: label
+    censorship_column: censorship
+    survival_time_column: survival_months
+  survival:
+    n_bins: 4
+    loss_type: nll       # nll | ce | cox
+    alpha: 0
+  scan_mode: raster_lr
+  scan_mode_candidates: [hilbert, raster_lr, raster_tb, zigzag, snake]
+  preload: true          # Cache all .pt graphs in CPU memory; requires sufficient RAM.
+  train_ratio: null      # null selects the preset value
+  val_ratio: null        # null selects the preset value
+  num_classes: null      # null selects the preset value
+  max_nodes: 0           # <= 0 disables scan-order truncation
+
+  # Empty paths are supplied by presets. Roots accept ${ENV:-fallback} overrides.
+  paths:
+    pyg_dir: null
+    label_csv: null
+    output_root: null
+    luad_pyg_dir: null
+    lusc_pyg_dir: null
+
+  roots:
+    pyg_dir: ${PASSMIL_DATA_ROOT:-data/pyg}
+    label_dir: ${PASSMIL_LABEL_ROOT:-metadata/labels}
+    output_root: ${PASSMIL_OUTPUT_ROOT:-outputs}
+
+  preset_defaults:
+    train_ratio: 0.7
+    val_ratio: 0.2
+    num_classes: 2
+
+  # Dataset presets: label_file is relative to roots.label_dir and pyg_subdir
+  # is relative to roots.pyg_dir. BRCA/BRACS labels are resolved dynamically
+  # from task_type/granularity. Lung uses explicit LUAD/LUSC graph directories.
+  presets:
+    # Classification tasks
+    c16:
+      pyg_subdir: C16_pyg
+      label_file: classification/C16_label.csv
+      output_subdir: c16
+      train_ratio: 0.8
+
+    panda:
+      pyg_subdir: PANDA_pyg
+      label_file: classification/PANDA.csv
+      output_subdir: panda
+      num_classes: 6
+
+    # BRCA supports classification and survival; the resolver switches labels.
+    brca:
+      pyg_subdir: brca_pyg
+      label_file: classification/BRCA.csv
+      output_subdir: brca
+
+    # BRACS supports 3-class and 7-class classification.
+    bracs:
+      pyg_subdir: BRACS_pyg
+      label_file: classification/BRACS_7.csv
+      output_subdir: bracs
+      num_classes: 7
+
+    # Lung combines LUAD and LUSC as a binary task via explicit graph paths.
+    lung:
+      output_subdir: lung
+
+    # Survival tasks
+    kirc:
+      pyg_subdir: KIRC_pyg
+      label_file: survival/KIRC.csv
+      output_subdir: kirc
+      task_type: survival
+
+    kirp:
+      pyg_subdir: KIRP_pyg
+      label_file: survival/KIRP.csv
+      output_subdir: kirp
+      task_type: survival
+
+    luad:
+      pyg_subdir: LUAD_pyg
+      label_file: survival/LUAD.csv
+      output_subdir: luad
+      task_type: survival
+
+    stad:
+      pyg_subdir: STAD_pyg
+      label_file: survival/STAD.csv
+      output_subdir: stad
+      task_type: survival
+
+  limits:
+    train: 0
+    val: 0
+    test: 0
+
+  loader:
+    batch_size: 1
+    num_workers: 4
+    pin_memory: true
+    prefetch_factor: 2
+    persistent_workers: true
+
+model:
+  name: passmil
+  d_model: 256
+  classifier_dropout: 0.0
+
+  # Structural Signal Estimator configuration.
+  estimator:
+    hidden_channels: 128
+    heads: 2
+    anchor_mode: cluster_medoid  # none | cluster_medoid | random | random_patch | centroid
+    signal_source: structural    # structural | coordinate_only
+    anchor_num: 32
+    anchor_attn_heads: 2
+    attn_chunk_size: 2048
+    score_bias_init: null
+    score_centering: false
+    score_center_target_mean: 0.5
+    score_temperature: 1.0
+
+  mamba:
+    # PaSS-MIL internal token interaction backend. The estimator, aligned
+    # s_i -> dt modulation, and ABMIL head stay unchanged across these modes.
+    backbone: bimamba2              # bimamba2 | srmamba | 2dmamba
+    d_state: 128
+    d_conv: 4
+    expand: 2
+    headdim: 64
+    ngroups: 1
+    chunk_size: 128
+    alpha_init: 0.1
+    mod_clamp_min: 0.5
+    mod_clamp_max: 2.5
+    # SRMamba-style sequence re-embedding branch.
+    sr_rate: 10
+    sr_fusion: mean                 # mean | sum
+    # Pure-PyTorch 2DMamba safety controls. Larger WSI grids are spatially
+    # coarsened rather than truncated; effective grid statistics are logged.
+    two_d_layers: 1
+    two_d_state: 16
+    two_d_max_grid_tokens: 1024
+    two_d_max_grid_side: 64
+    two_d_grid_cap_mode: coarsen    # coarsen | error
+
+ablation:
+  enabled: false
+  disable_attn: false
+  disable_gat: false
+  disable_governor: false
+  disable_bidirectional: false
+  force_uniform_si: false
+  replace_block_x: passmil          # passmil | standard
+  pooling_mode: abmil               # abmil | weighted_si | mean | max
+
+train:
+  epochs: 150
+  accum_steps: 4            # Mean-gradient accumulation over independent WSI bags.
+  use_amp: true             # CUDA mixed precision via torch.amp.
+
+  optimizer: adamw          # adamw | sgd | muon
+  adamw:
+    betas: [0.9, 0.999]
+
+  sgd:
+    lr: 1.0e-2
+    momentum: 0.9
+    weight_decay: 1.0e-4
+    nesterov: false
+
+  muon:
+    muon_lr: 2.0e-2
+    muon_weight_decay: 1.0e-2
+    adam_lr: 3.0e-4
+    adam_betas: [0.9, 0.95]
+    adam_weight_decay: 1.0e-2
+
+  ema:
+    enabled: false
+    decay: 0.9999
+    update_every: 1
+    start_step: 0
+    store_fp32: true
+    use_for_eval: true
+    use_for_save: true
+
+  checkpoint:
+    save_best: true          # Task configurations can override this for fold storage.
+    save_optimizer: false    # final eval only needs model/EMA/threshold, not optimizer state
+    save_last: false         # optional diagnostic/fine-tune endpoint checkpoint
+
+  # Default-off warm start for short fine-tuning diagnostics.
+  finetune:
+    init_checkpoint: ""
+    strict_load: true
+    reset_alpha: false
+    alpha_value: 0.35
+    score_bias_shift: 0.0
+    freeze_abmil_head: false
+    freeze_estimator: false
+
+  lr: 3.0e-4
+  weight_decay: 5.0e-5
+  grad_clip: 5.0
+  lambda_sparse: 0.0       # Retired compatibility field; nonzero values are rejected.
+  lambda_entropy: 0.0       # legacy entropy sharpening; keep 0 for ABMIL pooling
+  lambda_budget: 0.0        # budgeted structural modulation
+  lambda_smooth: 0.0        # spatial kNN smoothness for s_i
+  budget_rho: 0.1
+  label_smoothing: 0.0
+  s_i_sparsity_threshold: 0.1
+  use_checkpoint: false
+  use_class_weight: false
+  loss_type: ce               # ce | cb_focal
+  focal_gamma: 1.5
+  class_weight_strategy: none # none | inverse_freq | effective_num | auto
+  class_weight_beta: 0.9999
+  class_weight_normalize: true
+
+  early_stop:
+    patience: 20
+    min_delta: 1.0e-4
+
+scheduler:
+  name: cosine          # none | plateau | cosine
+  min_lr: 1.0e-6
+  plateau:
+    factor: 0.5
+    patience: 3
+  cosine:
+    t_max: 0
+
+eval:
+  test_interval: 5
+  miscls_print_limit: 0
+  metric_type: auc            # acc | macro_f1 | weighted_f1 | balanced_acc | auc | c_index
+  threshold_calibration:
+    enabled: false
+    metric: macro_f1           # macro_f1 | balanced_acc | acc
+    positive_class: 1
+
+visualization:
+  enabled: false
+  samples_per_epoch: 1
+  sample_names: []
+  interval: 1
+
+distributed:
+  backend: auto          # auto | nccl | gloo
+  timeout_minutes: 60

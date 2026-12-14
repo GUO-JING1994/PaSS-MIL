@@ -1,0 +1,54 @@
+# KIRP survival configuration used for the final experiments.
+cv:
+  predefined_split_dir: metadata/splits/kirp
+
+data:
+  dataset: kirp
+  task_type: survival
+  num_classes: 3
+  scan_mode: hilbert
+  survival:
+    n_bins: 3
+    loss_type: nll
+    alpha: 0.15
+
+model:
+  classifier_dropout: 0.05
+  estimator:
+    hidden_channels: 96
+    heads: 2
+    anchor_mode: cluster_medoid
+    anchor_num: 40
+  mamba:
+    d_state: 192
+    alpha_init: 0.3
+
+train:
+  lr: 1.75e-4
+  weight_decay: 1.0e-5
+  accum_steps: 6
+  use_amp: true
+  grad_clip: 3.0
+  epochs: 150
+  lambda_entropy: 0.0
+  lambda_budget: 0.0
+  lambda_smooth: 1.0e-3
+  budget_rho: 0.1
+  loss_type: ce
+  checkpoint:
+    save_best: false
+    save_optimizer: false
+  early_stop:
+    patience: 30
+    min_delta: 1.0e-4
+
+scheduler:
+  name: cosine
+  min_lr: 1.0e-6
+  cosine:
+    t_max: 0
+
+eval:
+  metric_type: c_index
+  threshold_calibration:
+    enabled: false

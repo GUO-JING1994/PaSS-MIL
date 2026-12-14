@@ -1,0 +1,26 @@
+# Install a PyTorch build compatible with the target CUDA runtime first.
+torch>=2.1
+torchvision
+torchaudio
+torch-geometric>=2.4
+
+# Mamba runtime dependencies. Build from source when compatible wheels are unavailable.
+mamba-ssm>=2.2
+causal-conv1d>=1.2
+triton>=2.2
+einops>=0.7
+
+numpy>=1.23
+pandas>=1.5
+scipy>=1.10
+scikit-learn>=1.2
+h5py>=3.8
+PyYAML>=6.0
+tqdm>=4.65
+matplotlib>=3.7
+Pillow>=9.0
+
+packaging>=23.0
+ninja
+setuptools<82
+wheel

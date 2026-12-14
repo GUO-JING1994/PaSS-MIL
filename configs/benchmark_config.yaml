@@ -1,0 +1,223 @@
+# PaSS-MIL Benchmark Configuration
+# Model-by-dataset benchmark matrix
+#
+# Usage:
+#   python scripts/run_benchmarks.py --config configs/benchmark_config.yaml
+#   or
+#   bash scripts/run_benchmarks.sh configs/benchmark_config.yaml
+#
+# Model entries accept two forms:
+#   1) Plain string: "passmil"
+#   2) Mapping with per-model overrides:
+#      - name: passmil          # Required ModelRegistry key
+#        overrides:                   # Optional delta over baseline_config
+#          train.lr: 2.0e-5
+#          train.accum_steps: 16
+#
+# Dataset entries use the same two forms:
+#   1) Plain string: "panda"           # Uses its base.yaml preset
+#   2) Mapping with per-dataset overrides:
+#      - name: bracs-3                 # Output directory/table column label
+#        dataset: bracs                # base.yaml preset name
+#        overrides:
+#          data.task_type: classification
+#          data.classification_granularity: 3
+#
+# The scheduler runs K-fold CV for every model-by-dataset combination.
+
+benchmark:
+  name: "MIL Benchmark - 5Fold CV"
+  seed: 2026
+  k_folds: 5
+  cv_strategy: stratified               # stratified | random
+  baseline_config: "configs/base.yaml"
+
+  # Dataset entries: name is a unique output/table label and dataset is a preset key.
+  # BRCA supports both tasks, so use brca for classification and brca-survival for survival.
+  datasets:
+    # ---- Classification ----
+
+    # - name: bracs-3
+    #   dataset: bracs
+    #   overrides:
+    #     data.task_type: classification
+    #     data.classification_granularity: 3
+    #     data.num_classes: 3
+
+    # - name: bracs-7
+    #   dataset: bracs
+    #   overrides:
+    #     data.task_type: classification
+    #     data.classification_granularity: 7
+    #     data.num_classes: 7
+
+    # - name: lung
+    #   dataset: lung
+    #   overrides:
+    #     data.task_type: classification
+    #     data.num_classes: 2
+
+    # - name: panda
+    #   dataset: panda
+    #   overrides:
+    #     data.task_type: classification
+    #     data.num_classes: 6
+
+    # - name: brca
+    #   dataset: brca
+    #   overrides:
+    #     data.task_type: classification
+    #     data.num_classes: 2
+
+    # ---- Survival ----
+
+    # - name: kirc
+    #   dataset: kirc
+    #   overrides:
+    #     data.task_type: survival
+    #     data.survival.loss_type: nll
+    #     data.survival.alpha: 0.0
+    #     eval.metric_type: c_index
+
+    # - name: kirp
+    #   dataset: kirp
+    #   overrides:
+    #     data.task_type: survival
+    #     data.survival.loss_type: nll
+    #     data.survival.alpha: 0.0
+    #     eval.metric_type: c_index
+
+    # - name: brca-survival
+    #   dataset: brca
+    #   overrides:
+    #     data.task_type: survival
+    #     data.survival.loss_type: nll
+    #     data.survival.alpha: 0.0
+    #     eval.metric_type: c_index
+
+    - name: luad
+      dataset: luad
+      overrides:
+        data.task_type: survival
+        data.survival.loss_type: nll
+        data.survival.alpha: 0.0
+        eval.metric_type: c_index
+
+    # - name: stad
+    #   dataset: stad
+    #   overrides:
+    #     data.task_type: survival
+    #     data.survival.loss_type: nll
+    #     data.survival.alpha: 0.0
+    #     eval.metric_type: c_index
+
+  # =========================================================================
+# Model entries: a plain string uses baseline_config; a mapping adds overrides.
+  #
+  # Reference sources:
+  # - MambaMIL/train_scripts/BRACS*.sh: lr=2e-4, dropout=0, layer=2, SRMamba rate=5
+  # - 2DMamba/2DMambaMIL/main.py: lr=1e-4, reg=1e-5, dropout=0.25, dim=128, state=16, layer=1
+  # - PSA-MIL/configs/*.yaml: peak lr=1e-4, heads=3, depth=1, adapter=2, Gaussian spatial decay
+  # Epochs, K-fold protocol, and scheduler follow baseline_config for a fair budget.
+  # =========================================================================
+  models:
+    # ---- Fair-head MIL benchmark: backbone/token interaction -> ABMIL head ----
+    - name: abmil
+      overrides:
+        train.lr: 2.0e-4
+        train.weight_decay: 1.0e-5
+        model.classifier_dropout: 0.0
+
+    - name: dsmil
+      overrides:
+        train.lr: 1.0e-4
+        train.weight_decay: 1.0e-5
+        model.classifier_dropout: 0.25
+
+    - name: clam_sb
+      overrides:
+        train.lr: 1.0e-4
+        train.weight_decay: 1.0e-5
+        model.classifier_dropout: 0.25
+
+    - name: dtfd_mil
+      overrides:
+        train.lr: 1.0e-4
+        train.weight_decay: 1.0e-5
+        model.classifier_dropout: 0.25
+
+    # SSM and Transformer families
+    - name: trans_mil
+      overrides:
+        train.lr: 2.0e-4
+        train.weight_decay: 1.0e-5
+        model.classifier_dropout: 0.0
+
+    # - name: psa_mil
+    #   overrides:
+    #     train.lr: 1.0e-4
+    #     train.weight_decay: 5.0e-5
+    #     model.classifier_dropout: 0.0
+    #     model.psa.attn_dim: 96
+    #     model.psa.num_heads: 3
+    #     model.psa.depth: 1
+    #     model.psa.num_layers_adapter: 2
+    #     model.psa.qkv_bias: true
+    #     model.psa.reg_terms.DECAY_TYPE: Gaussian
+    #     model.psa.reg_terms.DECAY_CLIP: 0.001
+    #     model.psa.reg_terms.DECAY_LR_SCALE: 100
+    #     model.psa.reg_terms.DIV_LOSS: gaussian_binning
+    #     model.psa.reg_terms.ALPHA: 0.001
+
+    # - name: s4_mil
+    #   overrides:
+    #     train.lr: 1.0e-4
+    #     train.weight_decay: 1.0e-5
+    #     model.classifier_dropout: 0.25
+    #     model.d_model: 128
+    #     model.s4.d_state: 16
+
+    # - name: mamba_mil
+    #   overrides:
+    #     train.lr: 2.0e-4
+    #     train.weight_decay: 1.0e-5
+    #     model.classifier_dropout: 0.0
+    #     model.mamba_mil.layer: 2
+    #     model.mamba_mil.type: Mamba
+
+    # - name: srmamba_mil
+    #   overrides:
+    #     train.lr: 2.0e-4
+    #     train.weight_decay: 1.0e-5
+    #     model.classifier_dropout: 0.0
+    #     model.mamba_mil.layer: 2
+    #     model.mamba_mil.rate: 5
+
+    # - name: 2dmamba_mil
+    #   overrides:
+    #     train.lr: 1.0e-4
+    #     train.weight_decay: 1.0e-5
+    #     model.classifier_dropout: 0.25
+    #     model.mamba2d.dim: 128
+    #     model.mamba2d.layer: 1
+    #     model.mamba2d.state_dim: 16
+    #     model.mamba2d.inner_layernorms: false
+    #     model.mamba2d.pscan: true
+    #     model.mamba2d.cuda_pscan: false
+    #     model.mamba2d.pad_token: trainable
+    #     model.mamba2d.patch_size: 1
+    #     model.mamba2d.pos_emb_dropout: 0.0
+
+  # Output root; set PASSMIL_BENCHMARK_ROOT to relocate artifacts without editing YAML.
+  output_root: "${PASSMIL_BENCHMARK_ROOT:-outputs/benchmarks}"
+
+  # GPU scheduling
+  gpus: "2"                             # "0,1,2,3" for multiple devices; "auto" detects devices
+  max_parallel: 2                         # Late SSM/PSA models are memory-sensitive
+
+  # Resume behavior
+  skip_existing: true                    # Skip combinations that already have cv_summary.json
+
+  # The scheduler starts independent subprocesses, so their Python caches are not shared.
+  # Disable broad parent preloading for multi-dataset sweeps to avoid large CPU-memory spikes.
+  preload_datasets: true

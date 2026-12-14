@@ -1,0 +1,54 @@
+# BRCA subtype classification configuration used for the final experiments.
+cv:
+  predefined_split_dir: metadata/splits/brca_classification
+  strategy: stratified_group
+
+data:
+  dataset: brca
+  task_type: classification
+  num_classes: 2
+  scan_mode: hilbert
+
+model:
+  classifier_dropout: 0.05
+  estimator:
+    hidden_channels: 128
+    heads: 2
+    anchor_mode: cluster_medoid
+    anchor_num: 80
+  mamba:
+    d_state: 320
+    alpha_init: 0.4
+
+train:
+  lr: 1.75e-4
+  weight_decay: 1.0e-5
+  accum_steps: 6
+  use_amp: true
+  grad_clip: 3.0
+  epochs: 150
+  lambda_entropy: 0.0
+  lambda_budget: 0.0
+  lambda_smooth: 3.0e-3
+  budget_rho: 0.1
+  loss_type: ce
+  focal_gamma: 1.5
+  class_weight_strategy: effective_num
+  class_weight_beta: 0.9999
+  label_smoothing: 0.015
+  early_stop:
+    patience: 20
+    min_delta: 1.0e-4
+
+scheduler:
+  name: cosine
+  min_lr: 1.0e-6
+  cosine:
+    t_max: 60
+
+eval:
+  metric_type: auc
+  threshold_calibration:
+    enabled: true
+    metric: macro_f1
+    positive_class: 1
