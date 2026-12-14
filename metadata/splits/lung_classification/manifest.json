@@ -1,0 +1,8 @@
+{
+  "dataset": "lung",
+  "task_type": "classification",
+  "n_splits": 5,
+  "seed": 2026,
+  "strategy": "kfold_stratified_group",
+  "sample_count": 1043
+}

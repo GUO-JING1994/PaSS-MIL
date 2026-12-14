@@ -1,0 +1,8 @@
+{
+  "dataset": "kirc",
+  "task_type": "survival",
+  "n_splits": 5,
+  "seed": 2026,
+  "strategy": "kfold_stratified",
+  "sample_count": 498
+}
